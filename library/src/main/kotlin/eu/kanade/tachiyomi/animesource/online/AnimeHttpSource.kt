@@ -8,7 +8,9 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.await
 import okhttp3.Headers
+import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -31,9 +33,9 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
 	}
 
 	open val headers: Headers by lazy {
-		Headers.headersOf(
-			"User-Agent" to network.defaultUserAgentProvider(),
-		)
+        headersOf(
+            ("User-Agent" to network.defaultUserAgentProvider()).toString(),
+        )
 	}
 
 	open val client: OkHttpClient get() = network.client
