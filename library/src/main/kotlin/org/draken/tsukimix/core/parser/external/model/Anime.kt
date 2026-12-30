@@ -1,0 +1,52 @@
+@file:Suppress("unused")
+
+package org.draken.tsukimix.core.parser.external.model
+
+import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
+import tsuki.model.ContentType
+import tsuki.model.MediaSource
+import java.util.Locale
+
+data class Anime(
+	val catalogueSource: AnimeCatalogueSource,
+	val pkgName: String,
+	override val contentType: ContentType = ContentType.ANIME,
+	val hasLanguageSuffix: Boolean = false,
+	/** The extension label shown to users, from the installed APK or direct catalog record. */
+	val extName: String? = null,
+	/** True only when Android has installed this extension as a package. */
+	val isPreInstalled: Boolean = false,
+) : MediaSource {
+	override val name: String
+		get() = "EXTERNAL_${catalogueSource.id}"
+
+	override val locale: String
+		get() = catalogueSource.lang
+
+	val isNsfw: Boolean
+		get() = contentType == ContentType.HENTAI
+
+	override val title: String
+		get() = catalogueSource.name
+
+	val displayName: String
+		get() = catalogueSource.name
+
+	val languageDisplayName: String
+		get() = Locale.forLanguageTag(locale).displayName
+
+	val sourceId: Long
+		get() = catalogueSource.id
+
+	val supportsLatest: Boolean
+		get() = catalogueSource.supportsLatest
+
+	override fun equals(other: Any?): Boolean {
+		if (this === other) return true
+		if (other !is MediaSource) return false
+		val raw = other.name.removePrefix("EXTERNAL_").substringBefore(':')
+		return raw.toLongOrNull() == sourceId
+	}
+
+	override fun hashCode(): Int = sourceId.hashCode()
+}

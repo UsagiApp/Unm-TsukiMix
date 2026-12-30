@@ -14,28 +14,33 @@ import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import uy.kohesive.injekt.injectLazy
+import java.net.URI
+import java.net.URISyntaxException
 import java.security.MessageDigest
 
 abstract class AnimeHttpSource : AnimeCatalogueSource {
 
-	protected abstract val network: NetworkHelper
-	protected abstract val baseUrl: String
+	protected val network: NetworkHelper by injectLazy()
+	abstract val baseUrl: String
+
+	open fun getHomeUrl(): String = baseUrl
 
 	open val versionId: Int = 1
 
-	override val id: Long by lazy {
-		val key = if (baseUrl.startsWith("https://")) baseUrl else "https://$baseUrl"
+	override val id: Long by lazy { generateId(name, lang, versionId) }
+
+	@Suppress("MemberVisibilityCanBePrivate")
+	protected fun generateId(name: String, lang: String, versionId: Int): Long {
+		val key = "${name.lowercase()}/$lang/$versionId"
 		val bytes = MessageDigest.getInstance("MD5").digest(key.toByteArray())
-		(bytes[0].toLong() and 0xff shl 24) or
-			(bytes[1].toLong() and 0xff shl 16) or
-			(bytes[2].toLong() and 0xff shl 8) or
-			(bytes[3].toLong() and 0xff)
+		return (0..7).map { bytes[it].toLong() and 0xff shl 8 * (7 - it) }.reduce(Long::or) and Long.MAX_VALUE
 	}
 
-	open val headers: Headers by lazy {
-        headersOf(
-            ("User-Agent" to network.defaultUserAgentProvider()).toString(),
-        )
+	val headers: Headers by lazy { headersBuilder().build() }
+
+	protected open fun headersBuilder(): Headers.Builder = Headers.Builder().apply {
+		add("User-Agent", network.defaultUserAgentProvider())
 	}
 
 	open val client: OkHttpClient get() = network.client
@@ -69,7 +74,7 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
 
 	// --- Details ---
 	open fun animeDetailsRequest(anime: SAnime): Request {
-		return Request.Builder().url(anime.url).headers(headers).get().build()
+		return Request.Builder().url(fullUrl(anime.url)).headers(headers).get().build()
 	}
 
 	protected abstract fun animeDetailsParse(response: Response): SAnime
@@ -81,7 +86,7 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
 
 	// --- Episodes ---
 	protected open fun episodeListRequest(anime: SAnime): Request {
-		return Request.Builder().url(anime.url).headers(headers).get().build()
+		return Request.Builder().url(fullUrl(anime.url)).headers(headers).get().build()
 	}
 
 	protected abstract fun episodeListParse(response: Response): List<SEpisode>
@@ -93,7 +98,7 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
 
 	// --- Seasons ---
 	protected open fun seasonListRequest(anime: SAnime): Request {
-		return Request.Builder().url(anime.url).headers(headers).get().build()
+		return Request.Builder().url(fullUrl(anime.url)).headers(headers).get().build()
 	}
 
 	protected abstract fun seasonListParse(response: Response): List<SAnime>
@@ -105,7 +110,7 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
 
 	// --- Hosters ---
 	protected open fun hosterListRequest(episode: SEpisode): Request {
-		return Request.Builder().url(episode.url).headers(headers).get().build()
+		return Request.Builder().url(fullUrl(episode.url)).headers(headers).get().build()
 	}
 
 	protected abstract fun hosterListParse(response: Response): List<Hoster>
@@ -117,7 +122,7 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
 
 	// --- Videos ---
 	protected open fun videoListRequest(hoster: Hoster): Request {
-		return Request.Builder().url(hoster.hosterUrl).headers(headers).get().build()
+		return Request.Builder().url(fullUrl(hoster.hosterUrl)).headers(headers).get().build()
 	}
 
 	protected open fun videoListParse(response: Response, hoster: Hoster): List<Video> {
@@ -146,15 +151,22 @@ abstract class AnimeHttpSource : AnimeCatalogueSource {
 		this.url = getUrlWithoutDomain(url)
 	}
 
-	private fun getUrlWithoutDomain(url: String): String {
-		return if (url.startsWith("http")) {
-			url.substringAfter("://").substringAfter("/")
-		} else {
-			url
+	private fun getUrlWithoutDomain(orig: String): String {
+		return try {
+			val uri = URI(orig)
+			var out = uri.path
+			if (uri.query != null) out += "?" + uri.query
+			if (uri.fragment != null) out += "#" + uri.fragment
+			out
+		} catch (_: URISyntaxException) {
+			orig
 		}
 	}
 
-	open fun getAnimeUrl(anime: SAnime): String = anime.url
+	protected fun fullUrl(url: String): String =
+		if (url.startsWith("http://") || url.startsWith("https://")) url else baseUrl + url
+
+	open fun getAnimeUrl(anime: SAnime): String = animeDetailsRequest(anime).url.toString()
 	open fun getEpisodeUrl(episode: SEpisode): String = episode.url
 	open fun prepareNewEpisode(episode: SEpisode, anime: SAnime) {}
 
