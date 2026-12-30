@@ -4,6 +4,7 @@ package org.draken.tsukimix.core.parser.external.model
 
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
+import eu.kanade.tachiyomi.animesource.model.Track
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import kotlinx.serialization.json.Json
@@ -19,6 +20,7 @@ import tsuki.model.MediaPage
 import tsuki.model.MediaState
 import tsuki.model.MediaTag
 import tsuki.model.RATING_UNKNOWN
+import tsuki.model.SubtitleTrack
 import tsuki.util.nl2br
 import java.util.Locale
 import java.util.zip.CRC32
@@ -90,7 +92,23 @@ fun Video.toMediaPage(
 		url = resolvedUrl,
 		preview = null,
 		source = source,
+		subtitles = subtitleTracks.orEmpty().mapNotNull { it.toSubtitleTrack() },
 	)
+
+/**
+ * Convert an Aniyomi subtitle track into a Tsuki [SubtitleTrack].
+ * Returns null when the track has no usable URL.
+ */
+fun Track.toSubtitleTrack(): SubtitleTrack? {
+	val trackUrl = runCatching { url }.getOrNull()?.trim().orEmpty()
+	if (trackUrl.isBlank()) return null
+	val trackLang = runCatching { lang }.getOrNull()?.trim().orEmpty()
+	return SubtitleTrack(
+		url = trackUrl,
+		lang = trackLang,
+		label = trackLang.takeIf { it.isNotBlank() },
+	)
+}
 
 fun SEpisode.toEpisode(
 	source: ExternalAnime,
