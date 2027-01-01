@@ -54,8 +54,8 @@ afterEvaluate {
 		publications {
 			release(MavenPublication) {
 				from components.release
-				groupId = 'org.draken'
-				artifactId = 'tsukimix'
+				groupId = 'com.github.UsagiApp'
+				artifactId = 'unm-tsukimix'
 				version = System.getenv('LIB_VERSION') ?: '1.0.5'
 			}
 		}
